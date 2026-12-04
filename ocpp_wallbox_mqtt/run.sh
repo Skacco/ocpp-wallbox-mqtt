@@ -66,6 +66,12 @@ CURRENCY="$(bashio::config 'currency')"
 GRID_IMPORT_FACTOR="$(bashio::config 'grid_import_factor' | tr ',' '.')"
 GRID_EXPORT_FACTOR="$(bashio::config 'grid_export_factor' | tr ',' '.')"
 
+# Calibrazione dei kWh delle wallbox sullo stesso contatore. Come i due di
+# sopra vale solo per i report, quindi nemmeno questo arriva al server perl:
+# la potenza e l'energia pubblicate su MQTT e la logica di regolazione -
+# limiti, soglie, grid limit - restano sul dato crudo del contatore di bordo.
+WALLBOX_METER_FACTOR="$(bashio::config 'wallbox_meter_factor' | tr ',' '.')"
+
 # ---- Sorgente del codice (repo/branch configurabili dalle opzioni) ----
 DEFAULT_CODE_REPO="https://gitlab.com/skaccox/ocpp-mqtt-perl-server.git"
 DEFAULT_CODE_REF="main"
@@ -678,6 +684,7 @@ export OCPP_INI="${INI_FILE}"
 export OCPP_CURRENCY="${CURRENCY}"
 export OCPP_GRID_IMPORT_FACTOR="${GRID_IMPORT_FACTOR}"
 export OCPP_GRID_EXPORT_FACTOR="${GRID_EXPORT_FACTOR}"
+export OCPP_WALLBOX_FACTOR="${WALLBOX_METER_FACTOR}"
 export OCPP_APP_DIR="${APP_DIR}"
 export OCPP_CODE_REPO="${CODE_REPO}"
 export OCPP_CODE_REF="${CODE_REF}"
@@ -774,6 +781,10 @@ GRID_FACTORS = {
     "import": _float("OCPP_GRID_IMPORT_FACTOR", 1.0) or 1.0,
     "export": _float("OCPP_GRID_EXPORT_FACTOR", 1.0) or 1.0,
 }
+
+# Stessa calibrazione per i contatori delle wallbox. Sta per conto suo e non
+# dentro GRID_FACTORS perche' di rete non e': tocca altre voci dei report.
+WALLBOX_FACTOR = _float("OCPP_WALLBOX_FACTOR", 1.0) or 1.0
 
 APP_DIR      = os.environ.get("OCPP_APP_DIR", "")
 CODE_REPO    = os.environ.get("OCPP_CODE_REPO", "")
@@ -1255,6 +1266,7 @@ class H(BaseHTTPRequestHandler):
                 "wallbox_names": wallbox_names(INI),
                 "prices": prices_config(),
                 "grid_factors": GRID_FACTORS,
+                "wallbox_factor": WALLBOX_FACTOR,
             }).encode())
             return
 
@@ -1275,6 +1287,7 @@ class H(BaseHTTPRequestHandler):
                     f'window.OCPP_WALLBOX_NAMES={json.dumps(wallbox_names(INI))};'
                     f'window.OCPP_PRICES={json.dumps(prices_config())};'
                     f'window.OCPP_GRID_FACTORS={json.dumps(GRID_FACTORS)};'
+                    f'window.OCPP_WALLBOX_FACTOR={json.dumps(WALLBOX_FACTOR)};'
                     '</script>'
                 ).encode()
                 html = html.replace(b"</head>", inject + b"</head>", 1)

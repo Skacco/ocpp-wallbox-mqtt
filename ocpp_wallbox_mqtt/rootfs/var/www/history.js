@@ -40,6 +40,22 @@ function gridFactors(){
   };
 }
 
+// Calibrazione dei kWh delle wallbox sullo stesso contatore del distributore.
+// Il contatore di bordo di una wallbox non concorda all'ultimo decimale con
+// quello di casa, e questo fattore riporta i due alla stessa scala.
+//
+// Vale solo per i report. La potenza e l'energia di sessione pubblicate su
+// MQTT e tutta la logica di regolazione - limiti, soglie SOLAR/ECO/DYNAMIC,
+// grid limit, FIXED - restano sul dato crudo: regolare su un numero corretto
+// a posteriori vorrebbe dire inseguire il contatore di qualcun altro.
+//
+// Zero o un valore negativo azzererebbero o ribalterebbero tutte le
+// statistiche: si torna a neutro, come per i fattori di rete.
+function wallboxFactor(){
+  const f = (typeof window !== "undefined") ? Number(window.OCPP_WALLBOX_FACTOR) : NaN;
+  return f > 0 ? f : 1;
+}
+
 // Listini: righe {from, price} ordinate per data, con "from" in forma
 // compatta (20260501) come le chiavi dei file giornalieri.
 function priceTables(){
@@ -840,7 +856,7 @@ function priceFingerprint(){
 
 function dayCacheKey(ymd){
   const f = gridFactors();
-  return `${DAY_CACHE}${f.imp}:${f.exp}:${priceFingerprint()}:${ymd}`;
+  return `${DAY_CACHE}${f.imp}:${f.exp}:${wallboxFactor()}:${priceFingerprint()}:${ymd}`;
 }
 
 function todayYmd(){
@@ -962,6 +978,14 @@ async function computeDailyTotals(d) {
           pvChargedKwh += (pv0 + pv1) / 2 * dtH;
         }
       }
+      // Questa stima nasce dal confronto fra due contatori diversi, quello
+      // della wallbox e quello di rete: la calibrazione si applica al
+      // risultato, non dentro al confronto. Scalando una sola delle due
+      // potenze cambierebbe la ripartizione fra solare e rete, e i giorni
+      // vecchi direbbero una quota solare diversa da quelli che il dato vero
+      // ce l'hanno. Applicata in coda cambia la scala e non la quota, come
+      // sui giorni con la col 11.
+      pvChargedKwh *= wallboxFactor();
       if (chargeKwh > 0 && pvChargedKwh > chargeKwh) pvChargedKwh = chargeKwh;
     }
 
@@ -1507,6 +1531,7 @@ function energyAt(evEnergy, tsMs) {
 function buildSessionsMeta(sessions, charge) {
   const fallbackReg = Array.isArray(charge) ? charge : (charge?.evEnergy || []);
   const byWb        = Array.isArray(charge) ? null : charge?.byWb;
+  const F           = wallboxFactor();
 
   return sessions.map((s, idx) => {
     const w = byWb?.get?.(s.wb);
@@ -1552,13 +1577,22 @@ function buildSessionsMeta(sessions, charge) {
     const durMs = Math.max(0, s.end - s.start);
     const durMin = Math.round(durMs / 60000);
 
+    // La calibrazione entra qui, dove l'energia della sessione nasce: da
+    // questi due numeri discendono il caricato, il solare, le scomposizioni
+    // per wallbox, gli euro, le barre di periodo e i tooltip, che cosi' la
+    // ereditano senza riapplicarla ciascuno per conto suo. Ed e' anche
+    // l'unico punto da cui passa tutto lo storico, visto che ogni giorno si
+    // ricalcola da qui.
+    //
+    // Un valore che manca resta mancante: moltiplicarlo lo farebbe diventare
+    // zero, e zero vuol dire "non ha caricato", non "non si sa".
     return {
       n: idx + 1,
       start: s.start,
       end: s.end,
       durMin,
-      kwh,
-      pvKwh,
+      kwh:   Number.isFinite(kwh)   ? kwh   * F : kwh,
+      pvKwh: Number.isFinite(pvKwh) ? pvKwh * F : pvKwh,
       wb: s.wb
     };
   });
@@ -1795,6 +1829,9 @@ if (pvFromFile != null) {
       pvChargedKwh += (pv0 + pv1) / 2 * dtH;
     }
   }
+  // come nella vista periodo: la calibrazione in coda alla stima, cosi' la
+  // quota solare di questi giorni resta quella che e' sempre stata
+  pvChargedKwh *= wallboxFactor();
   if (totalKwh > 0 && pvChargedKwh > totalKwh) pvChargedKwh = totalKwh;
 }
 // Il FV per wallbox arriva dalle sessioni (col 11). Quando non c'e' si

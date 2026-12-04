@@ -505,7 +505,7 @@ of the whole period containing it - a year always contains one such day.
 
 ---
 
-### 📐 Grid meter calibration
+### 📐 Meter calibration
 
 #### `grid_import_factor` / `grid_export_factor`
 Multipliers applied to the **Grid Import** and **Grid Export** kWh. Default
@@ -521,12 +521,47 @@ figures in money, the bars of WEEK/MONTH/YEAR, the period totals and any
 derived figure.
 
 > ⚠️ They touch **only** those two readings. `EV Total`, `PV Charged`,
-> `PV Total` and the per-wallbox breakdowns come from other sensors and are
-> left alone, as is the `Grid Power` curve of the daily chart, which is an
-> instantaneous power and not one of the two totals.
+> `PV Total` and the per-wallbox breakdowns come from other sensors: the
+> wallbox meters have a factor of their own, just below, and the PV one is
+> left alone. The `Grid Power` curve of the daily chart is untouched too,
+> being an instantaneous power and not one of the two totals.
 
 Changing a factor also invalidates the cached day totals, so past days are
 recomputed with the new value instead of keeping the old numbers.
+
+#### `wallbox_meter_factor`
+Multiplier applied to the **kWh measured by the wallboxes**. Default `1.0`,
+i.e. no correction.
+
+Same purpose as the two above, on the other side of the house: the meter
+built into a wallbox rarely agrees to the last decimal with the distributor's,
+and this brings the two to the same scale. A typical value is **0.98**.
+
+It is applied where the energy of a charging session is born, so every report
+downstream inherits it: `EV Total` in kWh and in money, `PV Saved` and its
+net, the solar share and the per-wallbox percentages, the breakdowns, the
+period totals, the bars of WEEK/MONTH/YEAR and the per-session tooltips of
+the daily chart. Like the grid factors it is part of the day cache key, so
+days already computed are redone instead of keeping the old numbers, and the
+correction reaches the whole archive.
+
+> ⚠️ It touches **reports only**. The power and the session energy
+> published over MQTT, the LIVE view and the whole regulation logic - limits,
+> SOLAR/ECO/DYNAMIC thresholds, grid limit, FIXED - stay on the raw reading,
+> and nothing of this reaches `ocpp.ini`. Regulating on a figure corrected
+> after the fact would mean chasing someone else's meter.
+>
+> Powers are out as well: `EV Max` and the EV curves of the daily chart are
+> instantaneous readings, not totals - exactly like the `Grid Power` curve
+> the grid factors already leave alone.
+
+On the oldest files, the ones without the per-session solar column, the solar
+that went into the cars is an estimate that compares the wallbox power with
+the grid one. There the factor is applied **to the result**, not inside the
+comparison: scaling only one of the two powers would change how the energy
+splits between sun and grid, and those days would report a solar share
+different from the days that carry the real figure. Applied at the end it
+changes the scale and not the share, exactly as on the newer days.
 
 ---
 

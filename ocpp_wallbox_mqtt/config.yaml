@@ -1,7 +1,7 @@
 name: "OCPP Wallbox MQTT Server"
 slug: "ocpp_wallbox_mqtt"
 description: "OCPP Wallbox MQTT Server"
-version: "1.8.23"
+version: "1.8.24"
 url: "https://github.com/skaccox/ocpp-wallbox-mqtt"
 documentation: "https://gitlab.com/lucabon/ocpp-mqtt-perl-server"
 
@@ -88,6 +88,7 @@ options:
 
   grid_import_factor: 1.0
   grid_export_factor: 1.0
+  wallbox_meter_factor: 1.0
 
   auto_update: false
 
@@ -146,5 +147,6 @@ schema:
 
   grid_import_factor: float
   grid_export_factor: float
+  wallbox_meter_factor: float
 
   auto_update: bool

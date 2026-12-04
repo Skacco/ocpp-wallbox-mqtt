@@ -1,4 +1,25 @@
 # Changelog
+## [1.8.24] - 2026-12-04
+- NEW opzione wallbox_meter_factor (default 1.0), accanto ai due fattori di
+  rete: calibra i kWh dei contatori delle wallbox su quello del distributore,
+  che con quelli di bordo non concorda all'ultimo decimale
+- Si applica dove l'energia della sessione nasce, quindi lo ereditano tutti i
+  report: EV Total in kWh e in euro, PV Saved e il suo netto, quota solare e
+  percentuali per wallbox, scomposizioni, totali di periodo, barre di
+  settimana/mese/anno e tooltip delle sessioni. Vale su tutto lo storico, e
+  come i fattori di rete fa parte della chiave della cache dei giorni, cosi'
+  i giorni gia' calcolati non restano ai numeri vecchi
+- Non tocca quello che non e' un report: la potenza e l'energia di sessione
+  pubblicate su MQTT, la vista LIVE e tutta la logica di regolazione - limiti,
+  soglie SOLAR/ECO/DYNAMIC, grid limit, FIXED - restano sul dato crudo, e in
+  ocpp.ini non entra niente
+- Fuori restano anche le potenze: EV Max e le curve del grafico giornaliero
+  sono letture istantanee, non totali, esattamente come la curva Grid Power
+  che i fattori di rete gia' non toccano
+- Sui file vecchi, quelli senza la colonna del solare per sessione, il solare
+  caricato e' una stima che confronta la potenza della wallbox con quella di
+  rete: li' il fattore si applica al risultato e non dentro al confronto, cosi'
+  cambia la scala e non la quota solare, che resta quella di sempre
 ## [1.8.23] - 2026-11-24
 - FIX il default di stop_on_suspendev era scritto come numero (0) mentre il
   suo schema dice str: su un'installazione nuova il Supervisor valida i
